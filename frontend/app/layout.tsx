@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 
 import Providers from '@/components/common/Providers';
 import SiteChrome from '@/components/layout/SiteChrome';
+import Analytics from '@/components/common/Analytics';
+import { BUSINESS } from '@/lib/business';
 import '@/styles/main.css';
 import { SITE_URL } from '@/lib/seo';
 
@@ -22,6 +24,8 @@ export const metadata: Metadata = {
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
+  // Google Search Console: paste the verification code into Netlify as NEXT_PUBLIC_GSC_VERIFICATION
+  ...(process.env.NEXT_PUBLIC_GSC_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION } } : {}),
 };
 
 export const viewport = { themeColor: '#6b1219' };
@@ -42,6 +46,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <SiteChrome>{children}</SiteChrome>
         </Providers>
+        <Analytics />
+        {/* Who we are, for Google (brand name, logo, contact, location) */}
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'ClothingStore',
+          name: BUSINESS.brand,
+          url: SITE_URL,
+          logo: `${SITE_URL}/brand/logo.png`,
+          image: `${SITE_URL}/brand/logo-large.webp`,
+          telephone: BUSINESS.phone,
+          email: BUSINESS.email,
+          foundingDate: '1962',
+          address: { '@type': 'PostalAddress', addressLocality: 'Dimapur', addressRegion: 'Nagaland', addressCountry: 'IN' },
+        }) }} />
       </body>
     </html>
   );

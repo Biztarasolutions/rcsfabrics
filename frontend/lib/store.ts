@@ -1,3 +1,4 @@
+import { track, gaItem } from '@/lib/analytics';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { User, CartItem, WishlistItem } from '@/types';
@@ -87,6 +88,7 @@ export const useCartStore = create<CartStore>()(
       guestAt: 0,
       setItems: (items) => set({ items }),
       addItem: (item) => {
+        track('add_to_cart', { currency: 'INR', value: Number(item.product?.discountPrice || item.product?.basePrice || 0) * item.quantity, items: [gaItem(item.product, item.quantity)] });
         // one line per product, whatever id the caller used
         const exists = get().items.find((i) => i.productId === item.productId);
         const items = exists
@@ -158,6 +160,7 @@ export const useWishlistStore = create<WishlistStore>()(
         if (get().items.some((i) => i.productId === item.productId)) return;
         set((s) => ({ items: [...s.items, item], ...guestMark() }));
         syncWishlist('add', item.productId);
+        track('add_to_wishlist', { currency: 'INR', items: [gaItem(item.product)] });
       },
       removeItem: (productId) => {
         set((s) => ({ items: s.items.filter((i) => i.productId !== productId), ...guestMark() }));

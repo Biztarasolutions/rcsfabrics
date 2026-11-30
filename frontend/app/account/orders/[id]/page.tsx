@@ -1,4 +1,5 @@
 'use client';
+import { track } from '@/lib/analytics';
 import React, { useState } from 'react';
 import { deliverByLabel, showsDeliverBy } from '@/lib/delivery';
 import Link from 'next/link';
@@ -117,6 +118,18 @@ export default function OrderDetailPage() {
     queryFn: () => orderApi.getOrderById(id).then(r => r.data.data ?? r.data),
     enabled: !!id,
   });
+
+  // Analytics: count each paid order once (on this device)
+  React.useEffect(() => {
+    if (!order || order.paymentStatus !== 'PAID') return;
+    const key = `ga-purchase-${order.id}`;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
+    track('purchase', {
+      transaction_id: order.orderNumber, currency: 'INR', value: Number(order.total || 0),
+      shipping: Number(order.shippingCost || 0), coupon: order.couponCode || undefined,
+      items: (order.items || []).map((it: any) => ({ item_id: it.productId, item_name: it.productName, price: Number(it.pricePerMeter || 0), quantity: it.quantity })),
+    });
+  }, [order]);
 
   // Back from Cashfree's payment page (?payment=return): confirm the payment with our server
   React.useEffect(() => {

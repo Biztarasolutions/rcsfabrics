@@ -1,4 +1,5 @@
 'use client';
+import { track, gaItem } from '@/lib/analytics';
 import React, { useState, useEffect, useRef } from 'react';
 import { deliverBy } from '@/lib/delivery';
 import { loadCashfree, openCashfreeCheckout } from '@/lib/cashfree';
@@ -259,6 +260,10 @@ export default function CheckoutPage() {
   const [placedOrder, setPlacedOrder] = useState<any>(null);
 
   const { items, clearCart, totalPrice } = useCartStore();
+  // Analytics: checkout started (once per visit to this page)
+  useEffect(() => {
+    if (items.length) track('begin_checkout', { currency: 'INR', value: totalPrice(), items: items.map((i) => gaItem(i.product, i.quantity)) });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { user } = useAuthStore();
   const hydrated = useStoresHydrated();
   const router = useRouter();

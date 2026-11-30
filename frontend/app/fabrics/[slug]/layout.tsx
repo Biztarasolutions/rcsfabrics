@@ -55,6 +55,35 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default function Layout({ children }: { children: React.ReactNode }) {
-  return children;
+/** Product details for Google (price, stock, rating) so results can show them */
+export default async function Layout({ children, params }: { children: React.ReactNode; params: { slug: string } }) {
+  const res = await fetchApi<{ data?: any }>(`products/slug/${encodeURIComponent(params.slug)}`, IS_BUILD ? 60000 : 2500);
+  const p = res?.data;
+  const ld = p ? {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: productDisplayName(p),
+    description: (p.description || '').slice(0, 500) || undefined,
+    image: (p.images || []).filter((i: any) => !/\/raw[^/]*$/i.test(i.url || '')).slice(0, 4).map((i: any) => i.url),
+    sku: p.rcsCode || p.id,
+    brand: { '@type': 'Brand', name: 'RCS Fabrics' },
+    category: p.category?.name,
+    color: p.color,
+    offers: {
+      '@type': 'Offer',
+      url: `${SITE_URL}/fabrics/${p.slug}`,
+      priceCurrency: 'INR',
+      price: Number(p.discountPrice || p.basePrice || 0),
+      availability: (p.totalStock ?? 0) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      priceSpecification: { '@type': 'UnitPriceSpecification', price: Number(p.discountPrice || p.basePrice || 0), priceCurrency: 'INR', unitCode: 'MTR', unitText: 'metre' },
+    },
+    ...(p.ratingCount > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: Number(p.rating).toFixed(1), reviewCount: p.ratingCount } } : {}),
+  } : null;
+  return (
+    <>
+      {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />}
+      {children}
+    </>
+  );
 }

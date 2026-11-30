@@ -1,5 +1,6 @@
 'use client';
 
+import { track } from '@/lib/analytics';
 import React, { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -22,6 +23,7 @@ function ProductsContent() {
   const [view, setView] = React.useState<'grid' | 'list'>('grid');
 
   const search = searchParams.get('search') || '';
+  React.useEffect(() => { if (search) track('search', { search_term: search }); }, [search]);
   const category = searchParams.get('category') || '';
   const sort = searchParams.get('sort') || 'featured';
   const maxPrice = searchParams.get('maxPrice');

@@ -1,4 +1,5 @@
 'use client';
+import { track, gaItem } from '@/lib/analytics';
 import React, { useState, useEffect, useRef } from 'react';
 import { customerImages, isCustomerPhoto, plannedPhotos } from '@/lib/rawPhoto';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -298,6 +299,12 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
     const t = setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
     return () => clearTimeout(t);
   }, [reviewsReady]);
+  // Analytics: product viewed
+  const viewedId = initialProduct?.id;
+  useEffect(() => {
+    if (viewedId && initialProduct) track('view_item', { currency: 'INR', value: Number(initialProduct.discountPrice || initialProduct.basePrice || 0), items: [gaItem(initialProduct)] });
+  }, [viewedId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (isProductLoading || previewMode === null || (previewMode && !storesHydrated)) return <div className="flex min-h-screen items-center justify-center"><div className="h-10 w-10 animate-spin rounded-full border-4 border-primary-600 border-t-transparent"/></div>;
   if (isProductError || !initialProduct) return <div className="flex min-h-screen items-center justify-center text-center py-20"><div><p className="text-6xl">🧶</p><h2 className="mt-4 text-2xl font-bold">Fabric not found</h2>{previewMode && <p className="mt-2 text-sm text-gray-500">Preview is only available when signed in as staff.</p>}<button onClick={() => router.back()} className="button-primary mt-6 px-8 py-3">Go Back</button></div></div>;
 
