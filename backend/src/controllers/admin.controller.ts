@@ -645,7 +645,7 @@ export const updateProduct = async (
       // (not the new one), so renaming the design or a colour updates these rows instead of adding new ones.
       const groupKeys = [existingProduct.styleCode, styleCodeToUpdate].filter(Boolean) as string[];
       const existingVariants = await prisma.product.findMany({
-        where: { OR: [{ id: existingProduct.id }, { styleCode: { in: groupKeys } }] },
+        where: { AND: [{ OR: [{ id: existingProduct.id }, { styleCode: { in: groupKeys } }] }, NOT_ARCHIVED] },
       });
 
       // Pair each submitted colour with an existing row: by id, then by product code (any case)
@@ -872,7 +872,7 @@ export const deleteProduct = async (
       await prisma.product.update({
         where: { id: pid },
         // free the web address so the same fabric can be imported again later
-        data: { isActive: false, isDraft: false, sku: `${ARCHIVED_PREFIX}${pid}`, slug: `${cur?.slug}-archived-${pid.slice(-6)}` },
+        data: { isActive: false, isDraft: false, sku: `${ARCHIVED_PREFIX}${pid}`, slug: `${cur?.slug}-archived-${pid.slice(-6)}`, styleCode: `${ARCHIVED_PREFIX}${pid}` },
       });
     }
     if (toArchive.length) {
@@ -2473,7 +2473,8 @@ export const setProductLive = async (req: AuthRequest, res: Response): Promise<v
     const product = await prisma.product.findUnique({ where: { id: req.params.id } });
     if (!product) { res.status(404).json({ success: false, message: 'Product not found' }); return; }
     const variants = await prisma.product.findMany({
-      where: product.styleCode ? { styleCode: product.styleCode } : { id: product.id },
+      // archived (deleted, kept for old orders) colours are never part of the design any more
+      where: { AND: [product.styleCode ? { styleCode: product.styleCode } : { id: product.id }, NOT_ARCHIVED] },
       include: { _count: { select: { images: true } } },
     });
     if (live) {
