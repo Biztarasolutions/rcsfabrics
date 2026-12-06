@@ -143,11 +143,10 @@ export const importFabricsFromDrive = async (limit = 40): Promise<ImportResult> 
     }));
     if (existing) {
       const url = folderUrlFromId(f.id);
-      const linked = [existing.folderUrl, ...existing.colors.map((c) => c.folderUrl)].some((u) => u && extractFolderId(u) === f.id);
-      if (!linked) {
-        await prisma.product.update({ where: { id: existing.id }, data: { folderUrl: url } });
-        if (existing.colors[0]) await prisma.productColor.update({ where: { id: existing.colors[0].id }, data: { folderUrl: url } });
-      }
+      // Existing products are never edited by Import (name, swatch, price, stock, status stay as you set them).
+      // Only if it has no photo folder yet is this one remembered, so its new pictures can be found.
+      const linked = [existing.folderUrl, ...existing.colors.map((c) => c.folderUrl)].some((u) => !!u);
+      if (!linked) await prisma.product.update({ where: { id: existing.id }, data: { folderUrl: url } });
       result.updated.push(`${existing.name} (${existing.color})`);
       result.updatedIds.push(existing.id);
       continue;
@@ -231,12 +230,6 @@ export const importFabricsFromDrive = async (limit = 40): Promise<ImportResult> 
     });
     slugs.add(slug);
     result.created.push(`${parsed.name} (${parsed.color}) · ${parsed.categoryName}`);
-  }
-  // Swatches still at the placeholder grey get a colour from their name
-  const grey = await prisma.productColor.findMany({ where: { hexCode: { in: ['#cccccc', '#CCCCCC', '#000000'] } }, select: { id: true, name: true, productId: true } });
-  for (const c of grey) {
-    const hex = hexForColour(c.name);
-    if (hex !== '#CCCCCC') await prisma.productColor.update({ where: { id: c.id }, data: { hexCode: hex } });
   }
   return result;
 };

@@ -43,7 +43,7 @@ export const assignRcsCodes = async (): Promise<number> => {
   const [cats, products] = await Promise.all([
     prisma.category.findMany({ select: { id: true, codeNumber: true } }),
     prisma.product.findMany({
-      select: { id: true, name: true, categoryId: true, color: true, designNumber: true, rcsCode: true, styleCode: true },
+      select: { id: true, name: true, categoryId: true, color: true, designNumber: true, rcsCode: true, styleCode: true, isDraft: true },
       orderBy: { createdAt: 'asc' },
     }),
   ]);
@@ -58,6 +58,8 @@ export const assignRcsCodes = async (): Promise<number> => {
     if (!canonical.has(k)) canonical.set(k, p.name.trim().replace(/\s+/g, ' '));
   }
   for (const p of products) {
+    // Only new drafts are tidied up; products you have already edited are left exactly as they are
+    if (!(p as any).isDraft) continue;
     const name = canonical.get(`${p.categoryId}|${norm(p.name)}`)!;
     const styleCode = `${name}-${catNames.get(p.categoryId) || ''}`;
     if (p.name !== name || p.styleCode !== styleCode) {
