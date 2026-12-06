@@ -139,6 +139,8 @@ export function photoRank(url?: string | null): number {
 export function plannedPhotos<T>(items: T[], urlOf: (t: T) => string | null | undefined): T[] {
   const ranked = items.map((t) => ({ t, r: photoRank(urlOf(t)), u: String(urlOf(t) || '') }))
     .sort((a, b) => a.r - b.r);
+  // Folders that don't use Fabric-N / Close-up names (e.g. "Polka Dot - 1, 2, 3") show all their photos in order
+  if (!ranked.some((x) => x.r === 100 || x.r === 200 || x.r === 300 || x.r === 400)) return ranked.map((x) => x.t);
   const hasFabric1 = ranked.some((x) => x.r === 100);
   let usedOne = false;
   const keep = ranked.filter((x) => {
