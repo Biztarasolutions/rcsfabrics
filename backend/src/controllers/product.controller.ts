@@ -66,7 +66,7 @@ async function withVariants<T extends { id: string; styleCode: string | null }>(
           orderBy: { createdAt: 'asc' },
           select: {
             id: true, slug: true, styleCode: true, color: true, basePrice: true, discountPrice: true,
-            totalStock: true, isNew: true, minOrderQty: true,
+            totalStock: true, isNew: true, minOrderQty: true, sellMode: true, fixedLength: true,
             colors: { select: { hexCode: true }, take: 1 },
             images: { orderBy: [{ isMain: 'desc' }, { order: 'asc' }], take: 6, select: { id: true, url: true, isMain: true, order: true } },
           },

@@ -88,8 +88,8 @@ export const createOrder = async (
       const productId = String(item?.productId || '');
       const qty = Number(item?.quantity);
       if (!productId) throw new ApiError(400, 'Each item needs a productId');
-      if (!Number.isFinite(qty) || qty <= 0 || qty > MAX_QTY_PER_LINE || !isHalfMetreStep(qty)) {
-        throw new ApiError(400, 'Quantity must be in 0.5 m steps (e.g. 0.5, 1, 1.5)');
+      if (!Number.isFinite(qty) || qty <= 0 || qty > MAX_QTY_PER_LINE) {
+        throw new ApiError(400, 'Please choose a valid length');
       }
       qtyByProduct.set(productId, (qtyByProduct.get(productId) || 0) + qty);
     }
@@ -103,14 +103,23 @@ export const createOrder = async (
         where: { id: productId },
         select: {
           id: true, name: true, color: true, basePrice: true, discountPrice: true,
-          totalStock: true, minOrderQty: true, isActive: true,
+          totalStock: true, minOrderQty: true, isActive: true, sellMode: true, fixedLength: true,
         },
       });
       if (!product || !product.isActive) throw new ApiError(400, 'A product in your cart is no longer available');
 
-      const minQty = product.minOrderQty || MIN_QTY;
-      if (qty < minQty) {
-        throw new ApiError(400, `Minimum order for ${product.name} is ${minQty} m`);
+      if (product.sellMode === 'FIXED' && (product.fixedLength || 0) > 0) {
+        // ready-cut pieces: whole pieces only
+        const pieces = qty / product.fixedLength!;
+        if (Math.abs(pieces - Math.round(pieces)) > 1e-6 || Math.round(pieces) < 1) {
+          throw new ApiError(400, `${product.name} is sold in pieces of ${product.fixedLength} m`);
+        }
+      } else {
+        if (!isHalfMetreStep(qty)) throw new ApiError(400, 'Quantity must be in 0.5 m steps (e.g. 0.5, 1, 1.5)');
+        const minQty = product.minOrderQty || MIN_QTY;
+        if (qty < minQty) {
+          throw new ApiError(400, `Minimum order for ${product.name} is ${minQty} m`);
+        }
       }
       if (qty > product.totalStock) {
         throw new ApiError(409, `Only ${product.totalStock} m of ${product.name} left in stock`);

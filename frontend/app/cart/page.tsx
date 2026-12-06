@@ -1,4 +1,5 @@
 'use client';
+import { sellRules, qtyLabel } from '@/lib/qty';
 import React from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -69,7 +70,11 @@ export default function CartPage() {
                               Colour: <span className="font-medium">{productColorName(item.product)}</span>
                             </p>
                           )}
-                          <p className="text-sm text-gray-500 dark:text-gray-400">{item.quantity} m × {formatPrice(price)}/m</p>
+                          <p className="text-sm text-gray-500 dark:text-gray-400">
+                            {sellRules(item.product).fixed
+                              ? `${qtyLabel(item.product, item.quantity)} · ${formatPrice(price * sellRules(item.product).step)} per piece`
+                              : `${item.quantity} m × ${formatPrice(price)}/m`}
+                          </p>
                         </div>
                         <button onClick={() => { removeItem(item.id); toast('Item removed'); }}
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30 dark:hover:text-red-400 transition-colors">
@@ -79,10 +84,12 @@ export default function CartPage() {
                       <div className="flex items-center justify-between gap-3 mt-auto">
                         {/* Quantity */}
                         <div className="flex items-center overflow-hidden rounded-lg border border-gray-200 dark:border-dark-600">
-                          <button onClick={() => updateQty(item.id, Math.max(item.product.minOrderQty || 0.5, item.quantity - 0.5))}
+                          <button onClick={() => { const r = sellRules(item.product); updateQty(item.id, Math.max(r.min, Math.round((item.quantity - r.step) * 100) / 100)); }}
                             className="flex h-8 w-8 items-center justify-center text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700 transition-colors font-bold">−</button>
-                          <span className="w-12 text-center text-sm font-semibold text-gray-900 dark:text-white">{item.quantity}m</span>
-                          <button onClick={() => updateQty(item.id, item.quantity + 0.5)}
+                          <span className="min-w-[3rem] px-1 text-center text-sm font-semibold text-gray-900 dark:text-white">
+                            {sellRules(item.product).fixed ? `${Math.round(item.quantity / sellRules(item.product).step)} pc` : `${item.quantity}m`}
+                          </span>
+                          <button onClick={() => { const r = sellRules(item.product); updateQty(item.id, Math.round((item.quantity + r.step) * 100) / 100); }}
                             className="flex h-8 w-8 items-center justify-center text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700 transition-colors font-bold">+</button>
                         </div>
                         <span className="font-bold text-gray-900 dark:text-white">{formatPrice(lineTotal)}</span>

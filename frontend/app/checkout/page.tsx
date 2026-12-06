@@ -1,4 +1,5 @@
 'use client';
+import { qtyLabel } from '@/lib/qty';
 import { track, gaItem } from '@/lib/analytics';
 import React, { useState, useEffect, useRef } from 'react';
 import { deliverBy } from '@/lib/delivery';
@@ -63,7 +64,7 @@ function OrderSummary({ items, subtotal, shipping, discount, total, coupon, setC
             </div>
             <div className="flex-1 min-w-0">
               <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{productBaseName(item.product)}</p>
-              <p className="text-xs text-gray-500">{[productColorName(item.product), `${item.quantity}m`].filter(Boolean).join(' · ')}</p>
+              <p className="text-xs text-gray-500">{[productColorName(item.product), qtyLabel(item.product, item.quantity)].filter(Boolean).join(' · ')}</p>
             </div>
             <p className="shrink-0 text-sm font-semibold">{formatPrice((item.product.discountPrice || item.product.basePrice) * item.quantity)}</p>
           </div>
@@ -493,7 +494,7 @@ export default function CheckoutPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 font-semibold text-gray-900 dark:text-white">{productBaseName(item.product)}</p>
-                        <p className="text-sm text-gray-500">{[productColorName(item.product), `${item.quantity}m`, `${formatPrice(item.product.discountPrice || item.product.basePrice)}/m`].filter(Boolean).join(' · ')}</p>
+                        <p className="text-sm text-gray-500">{[productColorName(item.product), qtyLabel(item.product, item.quantity), `${formatPrice(item.product.discountPrice || item.product.basePrice)}/m`].filter(Boolean).join(' · ')}</p>
                       </div>
                       <p className="shrink-0 font-bold text-primary-700 dark:text-primary-400">
                         {formatPrice((item.product.discountPrice || item.product.basePrice) * item.quantity)}

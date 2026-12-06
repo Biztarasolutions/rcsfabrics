@@ -560,7 +560,8 @@ export const updateProduct = async (
       'name', 'categoryId', 'code', 'basePrice', 'discountPrice', 'discountPercent', 'discountType',
       'discountValue', 'width', 'pattern', 'occasion', 'color', 'stretchability',
       'totalStock', 'minOrderQty', 'bestFor', 'properties', 'sku', 'productCode', 'folderUrl',
-      'rating', 'ratingCount', 'isActive', 'isFeatured', 'isNew', 'description', 'styleCode', 'slug'
+      'rating', 'ratingCount', 'isActive', 'isFeatured', 'isNew', 'description', 'styleCode', 'slug',
+      'sellMode', 'fixedLength'
     ];
 
     const cleanedUpdateData = {} as any;
@@ -576,7 +577,7 @@ export const updateProduct = async (
         }
         
         // Convert numeric fields
-        if (['code', 'basePrice', 'discountPrice', 'discountPercent', 'discountValue', 'width', 'totalStock', 'minOrderQty', 'rating', 'ratingCount'].includes(key)) {
+        if (['code', 'basePrice', 'discountPrice', 'discountPercent', 'discountValue', 'width', 'totalStock', 'minOrderQty', 'rating', 'ratingCount', 'fixedLength'].includes(key)) {
           if (value !== null && value !== undefined && value !== '') {
             value = Number(value);
           } else {
@@ -586,6 +587,15 @@ export const updateProduct = async (
         
         cleanedUpdateData[key] = value;
       }
+    }
+
+    // Sold as: by the metre, or fixed-length pieces (needs a piece length)
+    if (cleanedUpdateData.sellMode !== undefined) {
+      cleanedUpdateData.sellMode = cleanedUpdateData.sellMode === 'FIXED' ? 'FIXED' : 'METRE';
+      if (cleanedUpdateData.sellMode === 'FIXED' && !(Number(cleanedUpdateData.fixedLength) > 0)) {
+        throw new ApiError(400, 'Enter the length of one piece (in metres) for a fixed-length fabric');
+      }
+      if (cleanedUpdateData.sellMode === 'METRE') cleanedUpdateData.fixedLength = null;
     }
 
     // Build the update payload, ensuring numeric fields are properly parsed

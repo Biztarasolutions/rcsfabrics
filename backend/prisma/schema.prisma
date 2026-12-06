@@ -135,6 +135,10 @@ model Product {
   isActive        Boolean             @default(true)
   /// Imported from Drive and waiting for price / width / stock before going live
   isDraft         Boolean             @default(false)
+  /// METRE = any length (0.5 m steps from minOrderQty) · FIXED = ready-cut pieces of fixedLength metres
+  sellMode        String              @default("METRE") @db.VarChar(10)
+  /// metres per piece when sellMode = FIXED
+  fixedLength     Float?
   /// Number of the design within its category (1001, 1002 …), shared by all colours of the design
   designNumber    Int?
   /// Unique code per colour: RCS-<category number>-<design number>-<Colour>, e.g. RCS-10001-1001-Black

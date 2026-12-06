@@ -6,6 +6,7 @@ import { Product } from '@/types';
 import { formatPrice, calculateDiscount, productDisplayName, productBaseName } from '@/lib/utils';
 import { useCartStore, useWishlistStore } from '@/lib/store';
 import { cartAddedToast } from '@/lib/cartToast';
+import { sellRules, qtyLabel } from '@/lib/qty';
 import toast from 'react-hot-toast';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -59,10 +60,12 @@ const ProductCard = React.memo(function ProductCard({ product: base, priority = 
     stop(e);
     if (!inStock) return;
     if (cartItems.some((i) => i.productId === product.id)) { cartAddedToast(`${productDisplayName(product)} is already in your bag`); return; }
-    // 1 metre to start (or the minimum, if higher); the quantity can be changed in the bag
-    const qty = Math.min(Math.max(1, product.minOrderQty || 0), product.totalStock || 1);
+    // One piece for fixed-length fabrics; otherwise 1 metre (or the minimum). Changeable in the bag.
+    const r = sellRules(product);
+    const qty = r.fixed ? r.step : Math.min(Math.max(1, r.min), product.totalStock || 1);
+    if (qty > (product.totalStock || 0) + 1e-9) { toast.error('Not enough stock for one piece'); return; }
     addToCart({ id: product.id, productId: product.id, product: product as any, quantity: qty });
-    cartAddedToast(`${qty} m of ${productDisplayName(product)} added to your bag`);
+    cartAddedToast(`${qtyLabel(product, qty)} of ${productDisplayName(product)} added to your bag`);
   };
 
   const onScroll = () => {
@@ -221,6 +224,9 @@ const ProductCard = React.memo(function ProductCard({ product: base, priority = 
               )}
               {discountPercent > 0 && <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{discountPercent}% off</span>}
             </div>
+            {sellRules(product).fixed && (
+              <p className="mt-0.5 text-xs text-gray-500">{sellRules(product).pieceLength} m piece · {formatPrice(price * sellRules(product).pieceLength)}</p>
+            )}
             <button type="button" onClick={handleAdd} disabled={!inStock}
               className={`mt-2.5 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors ${inStock ? 'bg-primary-700 text-white hover:bg-primary-800 active:bg-primary-900' : 'cursor-not-allowed bg-gray-100 text-gray-400 dark:bg-dark-700'}`}>
               {inStock ? (

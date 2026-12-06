@@ -1,4 +1,5 @@
 'use client';
+import { sellRules, snapQty, qtyLabel } from '@/lib/qty';
 import { track, gaItem } from '@/lib/analytics';
 import React, { useState, useEffect, useRef } from 'react';
 import { customerImages, isCustomerPhoto, plannedPhotos } from '@/lib/rawPhoto';
@@ -160,7 +161,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
   // Coming back from the fabric estimator with ?qty=2.5 pre-selects that length
   useEffect(() => {
     const q = Number(new URLSearchParams(window.location.search).get('qty'));
-    if (q > 0) setQty(Math.round(q * 2) / 2);
+    if (q > 0) setQty(Math.round(q * 2) / 2); // snapped to whole pieces below once the product is known
   }, []);
   const [zoomed, setZoomed] = useState(false);
   // Each photo's own shape (width ÷ height), learned when it loads. The frame follows the
@@ -313,11 +314,14 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
   const images = plannedPhotos(customerImages(PRODUCT.images), (i: any) => i.url);
   const isWishlisted = hasItem(PRODUCT.id);
   const price = PRODUCT.discountPrice ?? PRODUCT.basePrice;
-  const minQty = PRODUCT.minOrderQty || 0.5;
+  const rules = sellRules(PRODUCT);
+  const minQty = rules.min;
   const stock = PRODUCT.totalStock ?? 0;
   const lowStock = stock > 0 && stock <= 10;
 
-  const totalPrice = price * qty;
+  // the chosen length, kept valid for this product (whole pieces, or ≥ minimum in 0.5 m steps)
+  const qtyV = snapQty(PRODUCT, qty);
+  const totalPrice = price * qtyV;
   const REVIEWS = PRODUCT.reviews || [];
   const availableVariants = groupProducts.length > 0 ? groupProducts : [PRODUCT];
 
@@ -341,8 +345,8 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
 
   const handleAddToCart = () => {
     if (stock <= 0) return;
-    addItem({ id: PRODUCT.id, productId: PRODUCT.id, product: PRODUCT as any, quantity: qty });
-    cartAddedToast(`${productDisplayName(PRODUCT)} (${qty}m) added to cart`);
+    addItem({ id: PRODUCT.id, productId: PRODUCT.id, product: PRODUCT as any, quantity: qtyV });
+    cartAddedToast(`${productDisplayName(PRODUCT)} — ${qtyLabel(PRODUCT, qtyV)} added to cart`);
   };
 
   const handleWishlist = () => {
@@ -388,7 +392,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
 
   const handleBuyNow = () => {
     if (stock <= 0) return;
-    if (!inCart) addItem({ id: PRODUCT.id, productId: PRODUCT.id, product: PRODUCT as any, quantity: qty });
+    if (!inCart) addItem({ id: PRODUCT.id, productId: PRODUCT.id, product: PRODUCT as any, quantity: qtyV });
     router.push('/checkout');
   };
 
@@ -544,12 +548,30 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
               {stock > 0 && (
                 <div className="mt-7">
                   <div className="flex items-baseline justify-between">
-                    <p className="text-sm text-gray-600 dark:text-gray-400">Length <span className="text-xs text-gray-400">· swipe or tap</span></p>
-                    <p className="text-xs text-gray-500">{stock} m available</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      {rules.fixed ? <>Pieces <span className="text-xs text-gray-400">· {rules.pieceLength} m each</span></> : <>Length <span className="text-xs text-gray-400">· swipe or tap</span></>}
+                    </p>
+                    <p className="text-xs text-gray-500">{rules.fixed ? `${Math.floor(stock / rules.step)} pieces available` : `${stock} m available`}</p>
                   </div>
-                  <div className="mt-3"><MetrePicker value={qty} onChange={setQty} min={minQty} max={stock}/></div>
+                  {rules.fixed ? (
+                    <div className="mt-3 flex items-center justify-center gap-4">
+                      <button type="button" onClick={() => setQty(Math.max(rules.step, qtyV - rules.step))} disabled={qtyV <= rules.step}
+                        className="flex h-12 w-12 items-center justify-center rounded-full border border-gray-300 text-xl disabled:opacity-40 dark:border-dark-600" aria-label="One piece less">−</button>
+                      <div className="min-w-[7rem] text-center">
+                        <p className="font-display text-3xl font-semibold text-gray-900 dark:text-white">{Math.round(qtyV / rules.step)}</p>
+                        <p className="text-xs uppercase tracking-wider text-gray-500">{Math.round(qtyV / rules.step) === 1 ? 'piece' : 'pieces'} · {Math.round(qtyV * 100) / 100} m</p>
+                      </div>
+                      <button type="button" onClick={() => setQty(Math.min(Math.floor(stock / rules.step) * rules.step, qtyV + rules.step))} disabled={qtyV + rules.step > stock + 1e-9}
+                        className="flex h-12 w-12 items-center justify-center rounded-full border border-gray-300 text-xl disabled:opacity-40 dark:border-dark-600" aria-label="One piece more">+</button>
+                    </div>
+                  ) : (
+                    <div className="mt-3"><MetrePicker value={qtyV} onChange={setQty} min={minQty} max={stock}/></div>
+                  )}
                   <p className="mt-3 text-center text-sm text-gray-600 dark:text-gray-400">
-                    {qty} m × {formatPrice(price)} = <span className="font-semibold text-gray-900 dark:text-white">{formatPrice(totalPrice)}</span>
+                    {rules.fixed
+                      ? <>{Math.round(qtyV / rules.step)} × {formatPrice(price * rules.step)} per piece = </>
+                      : <>{qtyV} m × {formatPrice(price)} = </>}
+                    <span className="font-semibold text-gray-900 dark:text-white">{formatPrice(totalPrice)}</span>
                   </p>
                   <Link href={`/fabric-estimator?fabric=${encodeURIComponent(PRODUCT.slug)}&name=${encodeURIComponent(productBaseName(PRODUCT))}&width=${PRODUCT.width || ''}`}
                     className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#d9cdb8] bg-[#fffdf9] px-4 py-3 text-sm text-gray-700 transition hover:border-[#a07c3b] dark:border-dark-600 dark:bg-dark-900 dark:text-gray-300">
@@ -566,7 +588,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
                 ) : (
                   <button ref={addToCartRef} onClick={handleAddToCart} disabled={stock <= 0}
                     className="button-primary flex-1 justify-center py-4 text-base disabled:cursor-not-allowed disabled:opacity-50">
-                    Add {qty} m to bag
+                    Add {rules.fixed ? `${Math.round(qtyV / rules.step)} ${Math.round(qtyV / rules.step) === 1 ? 'piece' : 'pieces'}` : `${qtyV} m`} to bag
                   </button>
                 )}
                 <button onClick={handleWishlist} aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
@@ -632,7 +654,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
                     <dt className="text-gray-500">Pattern</dt><dd>{PRODUCT.pattern}</dd>
                     <dt className="text-gray-500">Stretch</dt><dd>{PRODUCT.stretchability}</dd>
                     <dt className="text-gray-500">Colour</dt><dd>{PRODUCT.color}</dd>
-                    <dt className="text-gray-500">Sold by</dt><dd>From {minQty} m, in 0.5 m steps</dd>
+                    <dt className="text-gray-500">Sold by</dt><dd>{rules.fixed ? `Ready-cut pieces of ${rules.pieceLength} m` : `From ${minQty} m, in 0.5 m steps`}</dd>
                   </dl>
                   <p className="mt-4 text-xs text-gray-500">Colours can look slightly different on screen. Message us on WhatsApp for a quick video of the fabric.</p>
                 </Section>
@@ -776,7 +798,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
               </Link>
             ) : (
               <button onClick={handleAddToCart} className="button-primary shrink-0 px-5 py-3 text-sm">
-                Add {qty} m to bag
+                Add {rules.fixed ? `${Math.round(qtyV / rules.step)} ${Math.round(qtyV / rules.step) === 1 ? 'piece' : 'pieces'}` : `${qtyV} m`} to bag
               </button>
             )}
           </div>

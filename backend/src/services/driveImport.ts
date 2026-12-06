@@ -184,6 +184,8 @@ export const importFabricsFromDrive = async (limit = 40): Promise<ImportResult> 
             occasion: src.occasion,
             stretchability: src.stretchability,
             minOrderQty: src.minOrderQty,
+            sellMode: src.sellMode,
+            fixedLength: src.fixedLength,
             bestFor: src.bestFor,
             properties: src.properties,
             totalStock: 0,                  // stock is per colour: set it in Admin

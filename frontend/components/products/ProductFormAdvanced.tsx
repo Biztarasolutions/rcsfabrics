@@ -54,6 +54,8 @@ const EMPTY_FORM = {
   pattern: '',
   stretchability: 'Non-Stretch',
   minOrderQty: '0.5',
+  sellMode: 'METRE',
+  fixedLength: '',
   colors: [{ name: '', hexCode: '#000000', inventory: '' }],
 };
 
@@ -102,6 +104,8 @@ export default function ProductFormAdvanced({ initialData, onClose }: ProductFor
         // Imported drafts have no price / width yet: show empty boxes, not 0
         basePrice: initialData.basePrice ? String(initialData.basePrice) : '',
         width: initialData.width ? String(initialData.width) : '',
+        sellMode: initialData.sellMode === 'FIXED' ? 'FIXED' : 'METRE',
+        fixedLength: initialData.fixedLength ? String(initialData.fixedLength) : '',
         pattern: initialData.pattern || '',
         // Ensure colors array exists and includes productCode and inventory from all variants
         colors: initialData.variants?.map((v: any) => ({
@@ -204,6 +208,8 @@ export default function ProductFormAdvanced({ initialData, onClose }: ProductFor
       pattern: form.pattern,
       stretchability: form.stretchability,
       minOrderQty: Number(form.minOrderQty),
+      sellMode: form.sellMode === 'FIXED' ? 'FIXED' : 'METRE',
+      fixedLength: form.sellMode === 'FIXED' ? Number(form.fixedLength) : null,
       styleCode,
       colors: form.colors,
     };
@@ -288,11 +294,31 @@ export default function ProductFormAdvanced({ initialData, onClose }: ProductFor
             <input name="discountValue" type="number" step="0.01" value={form.discountValue} onChange={handleChange} placeholder={form.discountType === 'percentage' ? 'e.g., 20' : 'e.g., 300'} className="input-field" />
           </div>
 
-          {/* Min Order */}
+          {/* Sold as: by the metre, or fixed-length pieces */}
+          <div className="sm:col-span-2">
+            <label className="mb-1.5 block text-sm font-medium">Sold as</label>
+            <div className="grid grid-cols-2 gap-2">
+              {[['METRE', 'By the metre', 'Customer picks any length'], ['FIXED', 'Fixed length', 'Ready-cut pieces; customer picks how many']].map(([v, t, d]) => (
+                <label key={v} className={`cursor-pointer rounded-xl border p-3 text-sm ${form.sellMode === v ? 'border-primary-600 bg-primary-50 dark:bg-primary-950/30' : 'border-gray-200 dark:border-dark-600'}`}>
+                  <input type="radio" name="sellMode" value={v} checked={form.sellMode === v} onChange={handleChange} className="sr-only" />
+                  <span className="block font-semibold">{t}</span>
+                  <span className="block text-xs text-gray-500">{d}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          {form.sellMode === 'FIXED' ? (
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">Length of one piece (m) *</label>
+              <input name="fixedLength" type="number" step="0.05" min="0.1" value={form.fixedLength} onChange={handleChange} placeholder="e.g., 2.5" className="input-field" required />
+              <p className="mt-1 text-xs text-gray-500">Price stays per metre; one piece costs price × this length. Stock is in metres.</p>
+            </div>
+          ) : (
           <div>
             <label className="mb-1.5 block text-sm font-medium">Min Order (m)</label>
             <input name="minOrderQty" type="number" step="0.5" value={form.minOrderQty} onChange={handleChange} placeholder="e.g., 0.5" className="input-field" />
           </div>
+          )}
         </div>
       </div>
 
