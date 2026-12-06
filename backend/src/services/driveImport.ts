@@ -2,6 +2,7 @@ import { prisma } from '@/index';
 import { listAllFolders, folderHasFabricPhotos, folderUrlFromId, extractFolderId } from '@/utils/googleDrive.util';
 import { buildProductCode, buildStyleCode, cleanDesignName, generateSlug } from '@/utils/string.util';
 import { properCase } from '@/services/rcsCode';
+import { hexForColour } from '@/utils/colourHex';
 
 type Cat = { id: string; name: string };
 export interface ParsedFolder { name: string; color: string; categoryId: string; categoryName: string; code: number | null }
@@ -191,7 +192,7 @@ export const importFabricsFromDrive = async (limit = 40): Promise<ImportResult> 
             isDraft: src.isDraft,
             isNew: true,
             folderUrl,
-            colors: { create: [{ name: parsed.color, hexCode: '#cccccc', productCode: code, folderUrl }] },
+            colors: { create: [{ name: parsed.color, hexCode: hexForColour(parsed.color), productCode: code, folderUrl }] },
           },
         });
         slugs.add(slug);
@@ -225,11 +226,17 @@ export const importFabricsFromDrive = async (limit = 40): Promise<ImportResult> 
         isActive: false,
         isDraft: true,
         folderUrl,
-        colors: { create: [{ name: parsed.color, hexCode: '#cccccc', productCode, folderUrl }] },
+        colors: { create: [{ name: parsed.color, hexCode: hexForColour(parsed.color), productCode, folderUrl }] },
       },
     });
     slugs.add(slug);
     result.created.push(`${parsed.name} (${parsed.color}) · ${parsed.categoryName}`);
+  }
+  // Swatches still at the placeholder grey get a colour from their name
+  const grey = await prisma.productColor.findMany({ where: { hexCode: { in: ['#cccccc', '#CCCCCC', '#000000'] } }, select: { id: true, name: true, productId: true } });
+  for (const c of grey) {
+    const hex = hexForColour(c.name);
+    if (hex !== '#CCCCCC') await prisma.productColor.update({ where: { id: c.id }, data: { hexCode: hex } });
   }
   return result;
 };
