@@ -362,7 +362,7 @@ export const listAllFolders = async (): Promise<Array<{ id: string; name: string
   return out;
 };
 
-/** True when the folder has finished photoshoot images (Fabric-1, Fabric-2 …). */
+/** True when the folder has photos to show (anything other than the Raw photo). */
 export const folderHasFabricPhotos = async (folderId: string): Promise<boolean> => {
   const res = await drive.files.list({
     ...driveListParams,
@@ -370,5 +370,6 @@ export const folderHasFabricPhotos = async (folderId: string): Promise<boolean> 
     fields: 'files(name)',
     pageSize: 50,
   });
-  return (res.data.files || []).some((f) => /^fabric[\s_-]*\d/i.test(f.name || ''));
+  // Finished photos: any picture except the Raw one (Fabric-1/2/3, Close-up, or e.g. "Polka Dot - 1")
+  return (res.data.files || []).some((f) => !/^raw\b/i.test((f.name || '').replace(/^\d{10,}-/, '')));
 };
