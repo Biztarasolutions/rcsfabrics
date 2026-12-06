@@ -401,7 +401,7 @@ export const createProduct = async (
           code,
           colorName: color.name || 'Unknown',
         });
-        const match = await findFolderIdByNames([pCode, ...candidates]);
+        const match = await findFolderIdByNames([pCode, ...candidates], category.name);
         if (match) fUrl = folderUrlFromId(match.folderId);
         
         return {
@@ -624,7 +624,7 @@ export const updateProduct = async (
           code: productCode,
           colorName: colorName,
         });
-        const match = await findFolderIdByNames([pCode, ...candidates]);
+        const match = await findFolderIdByNames([pCode, ...candidates], categoryName);
         if (match) fUrl = folderUrlFromId(match.folderId);
         
         return {
