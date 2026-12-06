@@ -299,7 +299,8 @@ const syncImagesForProduct = async (
         colorName: color.name,
       }),
     ];
-    const folderMatch = await findFolderIdByNames(candidates);
+    // same name can exist in another category (Poplin/Polka Dot-White vs Satin/Polka Dot-White)
+    const folderMatch = await findFolderIdByNames(candidates, categoryName);
     if (!folderMatch) continue;
 
     folderIds.add(folderMatch.folderId);
