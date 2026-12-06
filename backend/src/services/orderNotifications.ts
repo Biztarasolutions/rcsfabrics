@@ -342,6 +342,7 @@ export async function releaseUnpaidOrders(): Promise<number> {
         if (res.count === 0) return;
         const items = await tx.orderItem.findMany({ where: { orderId: id } });
         for (const item of items) {
+          if (!item.productId) continue;
           await tx.product.update({ where: { id: item.productId }, data: { totalStock: { increment: item.quantity } } });
         }
         released++;
@@ -439,7 +440,7 @@ export async function sendReviewRequests(): Promise<number> {
     const claimed = await prisma.order.updateMany({ where: { id: o.id, reviewRequestedAt: null }, data: { reviewRequestedAt: new Date() } });
     if (!claimed.count || !o.user?.email) continue;
     try {
-      const productIds = [...new Set(o.items.map((i) => i.productId))];
+      const productIds = [...new Set(o.items.map((i) => i.productId).filter(Boolean) as string[])];
       const [products, reviewed] = await Promise.all([
         prisma.product.findMany({ where: { id: { in: productIds }, isActive: true }, select: { id: true, slug: true } }),
         prisma.review.findMany({ where: { userId: o.user.id, productId: { in: productIds } }, select: { productId: true } }),
@@ -449,7 +450,7 @@ export async function sendReviewRequests(): Promise<number> {
       const seen = new Set<string>();
       const items: ReviewItem[] = [];
       for (const i of o.items) {
-        if (seen.has(i.productId) || done.has(i.productId) || !slug.get(i.productId)) continue;
+        if (!i.productId || seen.has(i.productId) || done.has(i.productId) || !slug.get(i.productId)) continue;
         seen.add(i.productId);
         items.push({ name: i.productName, image: i.productImage, url: `${siteUrl()}/fabrics/${slug.get(i.productId)}#reviews` });
       }

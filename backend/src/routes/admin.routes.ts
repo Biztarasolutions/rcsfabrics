@@ -10,6 +10,8 @@ import {
   updateOrderStatus,
   emailOrderToTeam,
   importFromDrive,
+  deleteProductForever,
+  restoreProduct,
   setProductLive,
   getCancelledOrders,
   getDashboardStats,
@@ -72,6 +74,8 @@ router.put('/products/:id', updateProduct);
 router.delete('/products/:id', deleteProduct);
 router.post('/products/import-drive', importFromDrive);
 router.put('/products/:id/live', setProductLive);
+router.delete('/products/:id/forever', deleteProductForever);
+router.post('/products/:id/restore', restoreProduct);
 router.post('/products/sync-all', syncAllProductImages);
 router.post('/products/:id/sync', syncProductImages);
 router.post('/products/migrate-codes', migrateProductCodes);

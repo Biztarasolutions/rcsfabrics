@@ -126,6 +126,8 @@ export const adminApi = {
   },
   updateProduct: (id: string, data: any) => api.put(`admin/products/${id}`, data),
   deleteProduct: (id: string) => api.delete(`admin/products/${id}`),
+  deleteProductForever: (id: string) => api.delete(`admin/products/${id}/forever`),
+  restoreProduct: (id: string) => api.post(`admin/products/${id}/restore`, {}),
   syncProduct: (id: string) => api.post(`admin/products/${id}/sync`, {}, { timeout: 120000 }),
   importFromDrive: () => api.post('admin/products/import-drive', {}, { timeout: 300000 }),
   setProductLive: (id: string, live: boolean) => api.put(`admin/products/${id}/live`, { live }),

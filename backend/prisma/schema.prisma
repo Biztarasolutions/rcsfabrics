@@ -271,7 +271,8 @@ model Order {
 model OrderItem {
   id            String   @id @default(cuid())
   orderId       String
-  productId     String
+  /// empty when the product was deleted for good — the order keeps its name, photo and prices
+  productId     String?
   productName   String   @db.VarChar(255)
   productImage  String?
   quantity      Float
@@ -279,7 +280,7 @@ model OrderItem {
   total         Float
   createdAt     DateTime @default(now())
   order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product       Product  @relation(fields: [productId], references: [id])
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
   @@index([productId])

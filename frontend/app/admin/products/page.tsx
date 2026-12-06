@@ -42,13 +42,21 @@ export default function AdminProductsPage() {
   const totalProducts = actualData?.total ?? products.length;
   const totalPages = actualData?.pages ?? 1;
 
+  const isOld = status === 'old';
+  // In "Old products" Delete removes it for good; elsewhere it moves the product to Old products
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => adminApi.deleteProduct(id),
+    mutationFn: (id: string) => (isOld ? adminApi.deleteProductForever(id) : adminApi.deleteProduct(id)),
     onSuccess: (res: any) => {
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       toast.success(res?.data?.message || 'Product deleted', { duration: 7000 });
       setDeleteConfirm(null);
     },
+    onError: (err: any) => toast.error(err?.response?.data?.message || err.message),
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: (id: string) => adminApi.restoreProduct(id),
+    onSuccess: (res: any) => { queryClient.invalidateQueries({ queryKey: ['admin-products'] }); toast.success(res?.data?.message || 'Restored', { duration: 7000 }); },
     onError: (err: any) => toast.error(err?.response?.data?.message || err.message),
   });
 
@@ -180,13 +188,18 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {[['', 'All'], ['live', 'Live'], ['draft', 'Drafts'], ['inactive', 'Inactive']].map(([v, l]) => (
+        {[['', 'All'], ['live', 'Live'], ['draft', 'Drafts'], ['inactive', 'Inactive'], ['old', 'Old products']].map(([v, l]) => (
           <button key={v} onClick={() => { setStatus(v); setPage(1); }}
             className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${status === v ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-200 text-gray-600 hover:border-primary-400 dark:border-dark-600 dark:text-gray-300'}`}>
             {l}
           </button>
         ))}
       </div>
+      {isOld && (
+        <p className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300">
+          Deleted products are kept here, hidden from the shop. <strong>Restore</strong> brings one back as Inactive. <strong>Delete forever</strong> removes it everywhere — past orders still show its name, photo and price.
+        </p>
+      )}
       {status === 'draft' && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200">
           Drafts were added from Google Drive and are hidden from customers. Press <strong>Edit</strong> to fill in pattern, width, price, discount and stock (and each colour&apos;s swatch), then press <strong>Make live</strong>.
@@ -212,7 +225,7 @@ export default function AdminProductsPage() {
               </button>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold text-gray-900 dark:text-white">{product.name}</p>
-                <div className="flex items-center gap-2"><StatusBadge p={product} /><LiveToggle p={product} /></div>
+                <div className="flex items-center gap-2">{isOld ? <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 dark:bg-dark-700 dark:text-gray-400">Old product</span> : <><StatusBadge p={product} /><LiveToggle p={product} /></>}</div>
                 <p className="text-xs text-gray-500">{product.rcsCode ? `${product.rcsCode.split('-').slice(0, 3).join('-')} · ` : ''}{product.color || ''}{product.variants?.length > 1 ? ` +${product.variants.length - 1} colours` : ''} · {product.category?.name || '—'}</p>
                 <p className="mt-1 text-sm">
                   <span className="font-semibold text-gray-900 dark:text-white">{formatPrice(product.discountPrice || product.basePrice)}</span>
@@ -228,6 +241,14 @@ export default function AdminProductsPage() {
                 )}
               </div>
             </div>
+            {isOld ? (
+            <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-medium">
+              <button onClick={() => restoreMutation.mutate(product.id)} disabled={restoreMutation.isPending}
+                className="rounded-lg border border-green-200 py-2 text-green-700 dark:border-green-900 dark:text-green-400">Restore</button>
+              <button onClick={() => setDeleteConfirm(product.id)}
+                className="rounded-lg border border-red-200 py-2 text-red-600 dark:border-red-900 dark:text-red-400">Delete forever</button>
+            </div>
+            ) : (
             <div className="mt-3 grid grid-cols-4 gap-2 text-xs font-medium">
               <button onClick={() => handleSyncSingle(product.id)} disabled={syncSingleMutation.isPending}
                 className="rounded-lg border border-blue-200 py-2 text-blue-600 dark:border-blue-900 dark:text-blue-400">
@@ -242,6 +263,7 @@ export default function AdminProductsPage() {
               <button onClick={() => setDeleteConfirm(product.id)}
                 className="rounded-lg border border-red-200 py-2 text-red-600 dark:border-red-900 dark:text-red-400">Delete</button>
             </div>
+            )}
           </div>
         ))}
       </div>
@@ -294,7 +316,7 @@ export default function AdminProductsPage() {
                           <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium mt-0.5">
                             {product.rcsCode ? product.rcsCode.split('-').slice(0, 3).join('-') : product.code ? `P${product.code}` : ''} · {product.variants?.length || 1} colour{(product.variants?.length || 1) > 1 ? 's' : ''}
                           </span>
-                          <span className="mt-1"><StatusBadge p={product} /></span>
+                          <span className="mt-1">{isOld ? <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 dark:bg-dark-700 dark:text-gray-400">Old product</span> : <StatusBadge p={product} />}</span>
                         </div>
                       </div>
                     </td>
@@ -348,6 +370,14 @@ export default function AdminProductsPage() {
 
                     {/* Actions */}
                     <td className="w-[28%] px-4 py-3.5 align-middle text-right">
+                      {isOld ? (
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button onClick={() => restoreMutation.mutate(product.id)} disabled={restoreMutation.isPending}
+                          className="rounded-lg border border-green-200 px-2 py-1 text-xs font-medium text-green-700 hover:bg-green-50 dark:border-green-900 dark:text-green-400">Restore</button>
+                        <button onClick={() => setDeleteConfirm(product.id)}
+                          className="rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400">Delete forever</button>
+                      </div>
+                      ) : (
                       <div className="flex items-center justify-end gap-1.5">
                         <LiveToggle p={product} />
                         <button
@@ -381,6 +411,7 @@ export default function AdminProductsPage() {
                           Delete
                         </button>
                       </div>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -500,8 +531,12 @@ export default function AdminProductsPage() {
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
           >
             <motion.div className="w-full max-w-sm rounded-2xl bg-white p-6 dark:bg-dark-800">
-              <h3 className="font-bold text-lg">Delete Product?</h3>
-              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">This action cannot be undone.</p>
+              <h3 className="font-bold text-lg">{isOld ? 'Delete forever?' : 'Delete this product?'}</h3>
+              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                {isOld
+                  ? 'It will be removed everywhere (photos, reviews, carts, wishlists). Past orders keep its name, photo and price. This cannot be undone.'
+                  : 'All its colours move to Old products and are hidden from the shop. You can restore them or delete them forever from there.'}
+              </p>
               <div className="mt-6 flex gap-3">
                 <button 
                   onClick={() => setDeleteConfirm(null)} 
@@ -514,7 +549,7 @@ export default function AdminProductsPage() {
                   disabled={deleteMutation.isPending}
                   className="flex-1 rounded-xl bg-red-600 py-2.5 text-white font-medium hover:bg-red-700 transition-colors disabled:opacity-50"
                 >
-                  {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+                  {deleteMutation.isPending ? 'Deleting…' : isOld ? 'Delete forever' : 'Delete'}
                 </button>
               </div>
             </motion.div>

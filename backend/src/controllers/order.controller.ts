@@ -502,6 +502,7 @@ export const cancelOrder = async (
       });
       if (res.count === 0) throw new ApiError(400, 'Order cannot be cancelled');
       for (const item of order.items) {
+        if (!item.productId) continue; // product deleted for good
         await tx.product.update({ where: { id: item.productId }, data: { totalStock: { increment: item.quantity } } });
       }
       return tx.order.findUnique({ where: { id } });

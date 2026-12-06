@@ -115,6 +115,7 @@ function AccountPage() {
   const [submittingReview, setSubmittingReview] = useState(false);
 
   const openReview = (order: any, item: any) => {
+    if (!item.productId) { toast('This fabric is no longer sold, so it can’t be reviewed.'); return; }
     setReviewModal({ order, item });
     setReviewRating(0);
     setReviewComment('');

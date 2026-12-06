@@ -854,39 +854,26 @@ export const deleteProduct = async (
       productIds = related.map((p) => p.id);
     }
 
-    // Colours that appear in past orders can't be erased (orders and bills point to them):
-    // they are archived instead — hidden from the shop and from Admin → Products.
-    const ordered = await prisma.orderItem.findMany({
-      where: { productId: { in: productIds } },
-      select: { productId: true },
-      distinct: ['productId'],
-    });
-    const keep = new Set(ordered.map((o) => o.productId));
-    const toDelete = productIds.filter((pid) => !keep.has(pid));
-    const toArchive = productIds.filter((pid) => keep.has(pid));
-
-    // Photos, colours, reviews, cart and wishlist entries are removed with the product (cascade)
-    if (toDelete.length) await prisma.product.deleteMany({ where: { id: { in: toDelete } } });
+    // Delete = move to "Old products": hidden from the shop and the product list, not live,
+    // not part of any design. It can be restored, or deleted for good from the Old products tab.
+    const toArchive = productIds;
     for (const pid of toArchive) {
-      const cur = await prisma.product.findUnique({ where: { id: pid }, select: { slug: true } });
+      const cur = await prisma.product.findUnique({ where: { id: pid }, select: { slug: true, sku: true, styleCode: true } });
+      if ((cur?.sku || '').startsWith(ARCHIVED_PREFIX)) continue;
       await prisma.product.update({
         where: { id: pid },
-        // free the web address so the same fabric can be imported again later
+        // free the web address and the design so the same fabric can be imported again later
         data: { isActive: false, isDraft: false, sku: `${ARCHIVED_PREFIX}${pid}`, slug: `${cur?.slug}-archived-${pid.slice(-6)}`, styleCode: `${ARCHIVED_PREFIX}${pid}` },
       });
     }
-    if (toArchive.length) {
-      await prisma.cartItem.deleteMany({ where: { productId: { in: toArchive } } });
-      await prisma.wishlist.deleteMany({ where: { productId: { in: toArchive } } });
-    }
+    await prisma.cartItem.deleteMany({ where: { productId: { in: toArchive } } });
+    await prisma.wishlist.deleteMany({ where: { productId: { in: toArchive } } });
 
     invalidateProductCaches();
 
     res.json({
       success: true,
-      message: toArchive.length
-        ? `Removed. ${toArchive.length} colour(s) are in past orders, so they are kept for those orders' records but hidden everywhere.`
-        : `Deleted ${productIds.length} product variant(s) successfully`,
+      message: `Moved to Old products (${toArchive.length} colour${toArchive.length === 1 ? '' : 's'}). It is hidden from the shop — restore it or delete it for good from the Old products tab.`,
       statusCode: 200,
     } as ApiResponse);
   } catch (error) {
@@ -922,7 +909,8 @@ export const getAdminProducts = async (
     );
 
     // Archived products (removed, but kept for past orders) never show in the list
-    const where: any = { AND: [NOT_ARCHIVED] };
+    // Old products tab lists only deleted (archived) ones; every other tab hides them
+    const where: any = status === 'old' ? { sku: { startsWith: ARCHIVED_PREFIX } } : { AND: [NOT_ARCHIVED] };
     if (search) {
       where.OR = [
         { name: { contains: search as string, mode: 'insensitive' } },
@@ -974,7 +962,7 @@ export const getAdminProducts = async (
     }
 
     const flatProducts = await prisma.product.findMany({
-      where: { AND: [variantWhere, NOT_ARCHIVED] },
+      where: status === 'old' ? variantWhere : { AND: [variantWhere, NOT_ARCHIVED] },
       include: {
         images: {
           where: { isMain: true },
@@ -1239,9 +1227,10 @@ export const updateOrderStatus = async (
     // Restore stock when transitioning INTO cancelled (not if already cancelled).
     if (status === 'CANCELLED' && existing.status !== 'CANCELLED') {
       await Promise.all(
-        existing.items.map((item) =>
+        // give the metres back to stock (products deleted for good are skipped)
+        existing.items.filter((item) => item.productId).map((item) =>
           prisma.product.update({
-            where: { id: item.productId },
+            where: { id: item.productId! },
             data: { totalStock: { increment: item.quantity } },
           })
         )
@@ -2499,5 +2488,46 @@ export const setProductLive = async (req: AuthRequest, res: Response): Promise<v
     res.json({ success: true, message: live ? 'Now live in the shop' : 'Made inactive — hidden from the shop' });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message || 'Could not change the status' });
+  }
+};
+
+/** Old products: delete for good. Orders keep their line (name, photo, metres, price); everything else goes. */
+export const deleteProductForever = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const p = await prisma.product.findUnique({ where: { id: req.params.id }, select: { id: true, sku: true, name: true, color: true } });
+    if (!p) throw new ApiError(404, 'Product not found');
+    if (!(p.sku || '').startsWith(ARCHIVED_PREFIX)) throw new ApiError(400, 'Delete it first — then it can be deleted for good from Old products');
+    // photos, colours, reviews, cart and wishlist go with it (cascade); order lines keep their copy
+    await prisma.product.delete({ where: { id: p.id } });
+    invalidateProductCaches();
+    res.json({ success: true, message: `${p.name}${p.color ? ` (${p.color})` : ''} deleted for good. Past orders still show it.` });
+  } catch (err: any) {
+    res.status(err instanceof ApiError ? err.statusCode : 500).json({ success: false, message: err.message || 'Could not delete' });
+  }
+};
+
+/** Old products: bring back as Inactive (you switch it live when ready) */
+export const restoreProduct = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const p = await prisma.product.findUnique({ where: { id: req.params.id }, include: { category: { select: { name: true } } } });
+    if (!p) throw new ApiError(404, 'Product not found');
+    if (!(p.sku || '').startsWith(ARCHIVED_PREFIX)) throw new ApiError(400, 'This product is not in Old products');
+    // original web address if it is still free
+    const original = p.slug.replace(/-archived-[a-z0-9]{6}$/i, '');
+    const taken = await prisma.product.findUnique({ where: { slug: original }, select: { id: true } });
+    await prisma.product.update({
+      where: { id: p.id },
+      data: {
+        sku: null,
+        isActive: false,
+        isDraft: false,
+        slug: taken ? p.slug : original,
+        styleCode: buildStyleCode(p.name, p.category.name, null),
+      },
+    });
+    invalidateProductCaches();
+    res.json({ success: true, message: `${p.name}${p.color ? ` (${p.color})` : ''} restored as Inactive — switch it Live when ready.` });
+  } catch (err: any) {
+    res.status(err instanceof ApiError ? err.statusCode : 500).json({ success: false, message: err.message || 'Could not restore' });
   }
 };
