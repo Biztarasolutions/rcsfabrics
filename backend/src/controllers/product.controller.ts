@@ -47,6 +47,8 @@ const CACHE_LIMIT = 200;
 
 // Shown to customers only when active AND it has at least one photo
 // (a product whose Google Drive photos haven't synced yet stays hidden).
+// Shown in the shop: live and has photos. (Deleted/archived products are always inactive:
+// Live / Make live skip them, and the product page refuses them too.)
 const VISIBLE = { isActive: true, images: { some: {} } } as const;
 
 /**
@@ -264,7 +266,7 @@ export const getProductById = async (
       },
     });
 
-    if (!product || !product.isActive || product.images.length === 0) {
+    if (!product || !product.isActive || product.images.length === 0 || (product.sku || '').startsWith('ARCHIVED-')) {
       throw new ApiError(404, 'Product not found');
     }
 
