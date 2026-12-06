@@ -62,13 +62,11 @@ export default function AdminProductsPage() {
   });
 
 
+  // One button: 1) add new fabrics from Drive (shown straight away)  2) refresh every product's photos in the background
+  const [refreshingPhotos, setRefreshingPhotos] = useState(false);
   const importMutation = useMutation({
-    // One button: add new fabrics from Drive as drafts, then refresh photos of every product
-    mutationFn: async () => {
-      const res = await adminApi.importFromDrive();
-      await adminApi.syncAllProducts().catch(() => null);
-      return res;
-    },
+    mutationFn: () => adminApi.importFromDrive(),
+    onMutate: () => toast.loading('Checking Google Drive for new fabrics…', { id: 'import' }),
     onSuccess: (res: any) => {
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       const d = res?.data?.data || {};
@@ -76,14 +74,21 @@ export default function AdminProductsPage() {
       const u = d.updated?.length || 0;
       const c = d.newColours?.length || 0;
       toast.success(
-        `${n ? `Added ${n} new ${n === 1 ? 'fabric' : 'fabrics'} as drafts. ` : 'No new fabrics. '}${c ? `${c} new ${c === 1 ? 'colour' : 'colours'} added to existing fabrics (price and details copied — set the stock). ` : ''}${u ? `${u} already in the shop — photos updated.` : 'Photos refreshed.'}`,
-        { duration: 8000 },
+        `${n ? `Added ${n} new ${n === 1 ? 'fabric' : 'fabrics'} — see the Drafts tab. ` : 'No new fabrics. '}${c ? `${c} new ${c === 1 ? 'colour' : 'colours'} added to existing fabrics (set the stock). ` : ''}${u ? `${u} already in the shop.` : ''}`,
+        { id: 'import', duration: 9000 },
       );
-      if (d.created?.length) setStatus('draft');
-      if (d.notUnderstood?.length) toast(`Could not read the colour from: ${d.notUnderstood.slice(0, 5).join(', ')}${d.notUnderstood.length > 5 ? '…' : ''} — name the folder like "Polka Dot-White".`, { duration: 10000, icon: '⚠️' });
-      if (d.waitingForPhotos?.length) toast(`${d.waitingForPhotos.length} folder(s) skipped — no Fabric photos in them yet.`, { duration: 7000, icon: 'ℹ️' });
+      if (n) setStatus('draft');
+      if (d.notUnderstood?.length) toast(`Could not read: ${d.notUnderstood.slice(0, 5).join(', ')}${d.notUnderstood.length > 5 ? '…' : ''} — name the folder like "Polka Dot-White".`, { duration: 12000, icon: '⚠️' });
+      if (d.waitingForPhotos?.length) toast(`${d.waitingForPhotos.length} folder(s) skipped — no Fabric photos in them yet.`, { duration: 8000, icon: 'ℹ️' });
+
+      // Photos: refreshed in the background; the list updates again when done
+      setRefreshingPhotos(true);
+      adminApi.syncAllProducts()
+        .then(() => { queryClient.invalidateQueries({ queryKey: ['admin-products'] }); toast.success('Photos refreshed for all products', { duration: 4000 }); })
+        .catch(() => toast('Photo refresh is still running on the server — the photos will appear shortly.', { icon: 'ℹ️', duration: 7000 }))
+        .finally(() => { setRefreshingPhotos(false); queryClient.invalidateQueries({ queryKey: ['admin-products'] }); });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || err.message || 'Import failed'),
+    onError: (err: any) => toast.error(err?.response?.data?.message || err.message || 'Import failed', { id: 'import' }),
   });
 
   const liveMutation = useMutation({
@@ -151,10 +156,10 @@ export default function AdminProductsPage() {
           <p className="text-sm text-gray-500">{totalProducts} fabrics in catalog</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <button onClick={() => importMutation.mutate()} disabled={importMutation.isPending}
+          <button onClick={() => importMutation.mutate()} disabled={importMutation.isPending || refreshingPhotos}
             title="Add new fabrics from the Drive photoshoot folder as drafts and refresh the photos of all products"
             className="flex items-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-4 py-2.5 text-sm font-semibold text-primary-700 hover:bg-primary-100 dark:border-primary-900 dark:bg-primary-950/30 dark:text-primary-300">
-            {importMutation.isPending ? 'Importing… (can take a few minutes)' : '⤓ Import'}
+            {importMutation.isPending ? 'Checking Drive…' : refreshingPhotos ? 'Refreshing photos…' : '⤓ Import'}
           </button>
         </div>
       </div>
