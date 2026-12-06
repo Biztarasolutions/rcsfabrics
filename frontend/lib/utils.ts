@@ -107,3 +107,17 @@ export function productDisplayName(product: { name?: string; color?: string | nu
   const color = productColorName(product);
   return color && color.toLowerCase() !== base.toLowerCase() ? `${base} (${color})` : base;
 }
+
+/**
+ * One card per design: colours of the same design (same style code) are shown as colour dots
+ * on a single card, so the list never looks like it repeats a fabric.
+ */
+export function onePerDesign<T extends { id: string; styleCode?: string | null }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((p) => {
+    const key = p.styleCode || p.id;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

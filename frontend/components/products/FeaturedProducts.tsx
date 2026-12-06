@@ -1,5 +1,6 @@
 'use client';
 
+import { onePerDesign } from '@/lib/utils';
 import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -30,7 +31,7 @@ export default function FeaturedProducts({ header }: { header?: React.ReactNode 
       ) : (
         <motion.div variants={container} initial="hidden" whileInView="show" viewport={{ once: true }}
           className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {products.map((product: any, i: number) => (
+          {onePerDesign(products).map((product: any, i: number) => (
             <motion.div key={product.id} variants={item}>
               <ProductCard product={product} priority={i < 4} />
             </motion.div>

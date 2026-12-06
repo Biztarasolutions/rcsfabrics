@@ -1,5 +1,6 @@
 'use client';
 
+import { onePerDesign } from '@/lib/utils';
 import React, { useRef } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -48,7 +49,7 @@ export default function NewArrivals() {
               <div key={i} className="shrink-0 w-64 aspect-[4/5] animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-800" />
             ))
           ) : (
-            products.map((product: any, i: number) => (
+            onePerDesign(products).map((product: any, i: number) => (
               <motion.div key={product.id}
                 initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }} transition={{ duration: 0.25, delay: Math.min(i, 6) * 0.04 }}

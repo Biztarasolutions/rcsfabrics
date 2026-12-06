@@ -1,5 +1,6 @@
 'use client';
 
+import { onePerDesign } from '@/lib/utils';
 import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -34,7 +35,7 @@ export default function BestSellers() {
           </div>
         ) : (
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {products.map((product: any, i: number) => (
+            {onePerDesign(products).map((product: any, i: number) => (
             <motion.div key={product.id}
               initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }} transition={{ duration: 0.25, delay: i * 0.04 }}

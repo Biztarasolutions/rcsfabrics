@@ -1,5 +1,6 @@
 'use client';
 
+import { onePerDesign } from '@/lib/utils';
 import { track } from '@/lib/analytics';
 import React, { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -51,7 +52,8 @@ function ProductsContent() {
     }).then(res => res.data.data),
   });
 
-  const products = data?.products || [];
+  // one card per design (its other colours are dots on the card)
+  const products = onePerDesign(data?.products || []);
   const pagination = data;
 
   // Update one or more URL filters at once (so they never overwrite each other)
@@ -149,7 +151,7 @@ function ProductsContent() {
               </form>
               <div className="flex items-center justify-between gap-2 sm:gap-4">
               <p className="shrink-0 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                {isLoading ? '...' : pagination?.total || 0} results
+                {isLoading ? '...' : products.length} {products.length === 1 ? 'fabric' : 'fabrics'}
                 {category && <span className="ml-1">in <strong className="text-gray-700 dark:text-gray-300">{category}</strong></span>}
               </p>
               <div className="flex min-w-0 items-center gap-2 sm:gap-3">
