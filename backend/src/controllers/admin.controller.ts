@@ -34,6 +34,7 @@ import {
   findImageFilesByProductCode,
   folderUrlFromId,
   verifyFolderAccess,
+  folderInCategory,
 } from '@/utils/googleDrive.util';
 import { uploadImageToSupabase } from '@/utils/supabase.util';
 import { invalidateProductCaches } from '@/middleware/cache';
@@ -144,11 +145,12 @@ const collectFolderIdsForProduct = async (
 ): Promise<Set<string>> => {
   const folders = new Set<string>();
 
+  // A saved folder counts only if it is reachable AND in this product's category
+  const usable = async (folderId: string | null) =>
+    !!folderId && !!(await verifyFolderAccess(folderId)) && (await folderInCategory(folderId, categoryName));
   const addFromUrl = async (url?: string | null) => {
     const folderId = url ? extractFolderId(url) : null;
-    if (!folderId) return;
-    const accessible = await verifyFolderAccess(folderId);
-    if (accessible) folders.add(folderId);
+    if (await usable(folderId)) folders.add(folderId!);
   };
 
   await addFromUrl(product.folderUrl);
@@ -168,7 +170,7 @@ const collectFolderIdsForProduct = async (
   let productFolderUrl = product.folderUrl;
   if (productFolderUrl) {
     const savedId = extractFolderId(productFolderUrl);
-    if (!savedId || !(await verifyFolderAccess(savedId))) {
+    if (!(await usable(savedId))) {
       await prisma.product.update({ where: { id: product.id }, data: { folderUrl: null } });
       productFolderUrl = null;
     }
@@ -178,7 +180,7 @@ const collectFolderIdsForProduct = async (
     const styleLookupNames = product.styleCode
       ? [product.styleCode, ...styleCandidates]
       : styleCandidates;
-    const styleMatch = await findFolderIdByNames(styleLookupNames);
+    const styleMatch = await findFolderIdByNames(styleLookupNames, categoryName);
     if (styleMatch) {
       folders.add(styleMatch.folderId);
       await prisma.product.update({
@@ -191,8 +193,8 @@ const collectFolderIdsForProduct = async (
   for (const color of product.colors) {
     if (color.folderUrl) {
       const savedId = extractFolderId(color.folderUrl);
-      if (savedId && (await verifyFolderAccess(savedId))) continue;
-      // Saved folder was deleted or moved out of reach: forget it and search by name again
+      if (await usable(savedId)) continue;
+      // Saved folder was deleted, moved out of reach, or belongs to another category: search again
       await prisma.productColor.update({ where: { id: color.id }, data: { folderUrl: null } });
     }
 
@@ -206,7 +208,7 @@ const collectFolderIdsForProduct = async (
       }),
     ];
 
-    const match = await findFolderIdByNames(candidates);
+    const match = await findFolderIdByNames(candidates, categoryName);
     if (match) {
       folders.add(match.folderId);
       await prisma.productColor.update({

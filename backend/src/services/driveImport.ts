@@ -129,7 +129,9 @@ export const importFabricsFromDrive = async (limit = 40): Promise<ImportResult> 
     seenKeys.add(key);
 
     // Already in the shop → don't add it again; just link this folder so its new photos are pulled
-    const existing = byFolder.get(f.id) || byKey.get(key) || (await prisma.product.findFirst({
+    // (a folder link only counts within the same category — Poplin and Satin can share folder names)
+    const linkedHere = byFolder.get(f.id);
+    const existing = (linkedHere && linkedHere.categoryId === parsed.categoryId ? linkedHere : undefined) || byKey.get(key) || (await prisma.product.findFirst({
       where: {
         categoryId: parsed.categoryId,
         color: { equals: parsed.color, mode: 'insensitive' },

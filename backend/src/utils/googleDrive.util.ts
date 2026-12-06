@@ -57,6 +57,33 @@ export const verifyFolderAccess = async (folderId: string): Promise<{ id: string
   }
 };
 
+/**
+ * Does this folder belong to the given category? True when the folder's own name or its parent
+ * folder's name contains the category (Satin / Polka Dot-White, or the older P10001-Polka Dot-Satin-White).
+ * Stops a Satin product from picking up the Poplin folder that has the same "Polka Dot-White" name.
+ */
+const categoryCache = new Map<string, boolean>();
+export const folderInCategory = async (folderId: string, categoryName?: string | null): Promise<boolean> => {
+  const cat = (categoryName || '').trim().toLowerCase();
+  if (!cat) return true;
+  const key = `${folderId}|${cat}`;
+  if (categoryCache.has(key)) return categoryCache.get(key)!;
+  let ok = false;
+  try {
+    const f = await drive.files.get({ fileId: folderId, fields: 'name, parents', supportsAllDrives: true });
+    if ((f.data.name || '').toLowerCase().includes(cat)) ok = true;
+    for (const parentId of f.data.parents || []) {
+      if (ok) break;
+      const parent = await drive.files.get({ fileId: parentId, fields: 'name', supportsAllDrives: true });
+      if ((parent.data.name || '').toLowerCase().includes(cat)) ok = true;
+    }
+  } catch {
+    ok = false;
+  }
+  categoryCache.set(key, ok);
+  return ok;
+};
+
 /** Image base name matches product code (e.g. Lachka-Stretchable-Orange-P10002.jpg or ...-1.jpg) */
 export const filenameMatchesProductCode = (filename: string, productCode: string): boolean => {
   const base = (filename || '').replace(/\.[^.]+$/, '').trim().toLowerCase();
@@ -112,7 +139,7 @@ export const folderUrlFromId = (folderId: string) =>
 /**
  * Searches for a folder by exact name in Google Drive and returns its ID.
  */
-export const findFolderIdByName = async (folderName: string): Promise<string | null> => {
+export const findFolderIdByName = async (folderName: string, categoryName?: string | null): Promise<string | null> => {
   const trimmed = folderName?.trim();
   if (!trimmed) return null;
 
@@ -142,6 +169,13 @@ export const findFolderIdByName = async (folderName: string): Promise<string | n
       );
     }
 
+    // Only folders of the right category (same name can exist under Poplin and Satin)
+    if (categoryName) {
+      const inCat: typeof matches = [];
+      for (const m of matches) if (await folderInCategory(m.id as string, categoryName)) inCat.push(m);
+      matches = inCat;
+    }
+
     if (matches.length <= 1) return (matches[0]?.id as string) || null;
 
     // Same name in several places (e.g. RCS Raw Pictures and RCS Photoshoot):
@@ -169,14 +203,15 @@ export const findFolderIdByName = async (folderName: string): Promise<string | n
  * Tries multiple folder names and returns the first match.
  */
 export const findFolderIdByNames = async (
-  folderNames: string[]
+  folderNames: string[],
+  categoryName?: string | null
 ): Promise<{ folderId: string; matchedName: string } | null> => {
   const tried = new Set<string>();
   for (const name of folderNames) {
     const key = name?.trim();
     if (!key || tried.has(key)) continue;
     tried.add(key);
-    const folderId = await findFolderIdByName(key);
+    const folderId = await findFolderIdByName(key, categoryName);
     if (folderId) return { folderId, matchedName: key };
   }
   return null;
